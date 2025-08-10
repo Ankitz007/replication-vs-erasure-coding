@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Analysis: Replication vs. Erasure Coding</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            /* slate-50 */
+            color: #334155;
+            /* slate-700 */
+        }
+
+        .nav-button {
+            transition: all 0.2s ease-in-out;
+        }
+
+        .nav-button.active {
+            color: #0ea5e9;
+            /* sky-500 */
+            border-bottom-color: #0ea5e9;
+            /* sky-500 */
+        }
+
+        .card {
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease-in-out;
+        }
+
+        .tab.active {
+            background-color: #0284c7;
+            /* sky-600 */
+            color: white;
+        }
+
+        .server-node {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .server-node.failed {
+            background-color: #ef4444 !important;
+            /* red-500 */
+            transform: scale(0.9);
+            opacity: 0.5;
+        }
+
+        .server-node.failed .server-text {
+            text-decoration: line-through;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 320px;
+            max-height: 400px;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 384px;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50">
+
+    <header class="bg-white/80 backdrop-blur-lg sticky top-0 z-30 shadow-sm">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <span class="font-bold text-xl text-sky-600">Storage Strategy Analyzer</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#how-it-works"
+                            class="nav-button text-slate-600 hover:text-sky-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">How
+                            It Works</a>
+                        <a href="#tradeoffs"
+                            class="nav-button text-slate-600 hover:text-sky-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Core
+                            Trade-offs</a>
+                        <a href="#interview-guide"
+                            class="nav-button text-slate-600 hover:text-sky-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Interview
+                            Guide</a>
+                        <a href="#use-cases"
+                            class="nav-button text-slate-600 hover:text-sky-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Use
+                            Cases</a>
+                        <a href="#advisor"
+                            class="nav-button text-slate-600 hover:text-sky-600 px-3 py-2 rounded-md text-sm font-medium border-b-2 border-transparent">Strategic
+                            Advisor</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto p-4 sm:p-6 lg:p-8">
+
+        <section id="hero" class="text-center mb-16">
+            <h1 class="text-4xl md:text-5xl font-bold text-slate-800 mb-4">Replication vs. Erasure Coding</h1>
+            <p class="max-w-3xl mx-auto text-lg text-slate-600">An interactive, in-depth guide to the fundamental
+                trade-offs in distributed data protection. Explore how these two core strategies impact storage cost,
+                system performance, and data reliability to make smarter architectural decisions.</p>
+        </section>
+
+        <section id="how-it-works" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center mb-2 text-slate-800">How They Work</h2>
+            <p class="text-center text-slate-600 mb-10 max-w-2xl mx-auto">Deep dive into the fundamental mechanisms
+                behind each approach. Understanding the underlying principles is crucial for making informed
+                architectural decisions.</p>
+
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="card p-6">
+                    <h3 class="text-2xl font-semibold mb-4 text-blue-600">Replication: Full Data Copies</h3>
+
+                    <!-- Core Concept -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Core Principle</h4>
+                        <p class="text-slate-600 mb-4">Creates multiple, bit-identical copies of data across different
+                            failure domains. Each replica contains the complete original data and can serve read/write
+                            requests independently.</p>
+
+                        <div class="bg-slate-100 p-4 rounded-lg mb-4">
+                            <div class="flex items-center justify-center mb-2">
+                                <div
+                                    class="w-24 h-16 bg-slate-800 text-white flex items-center justify-center rounded font-mono text-sm">
+                                    Original<br />1GB File</div>
+                            </div>
+                            <div class="flex justify-center items-center my-4">
+                                <span class="text-4xl text-blue-500">&#8595;</span>
+                            </div>
+                            <div class="flex justify-around items-center">
+                                <div class="text-center">
+                                    <div
+                                        class="w-20 h-14 bg-blue-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                        Replica 1<br />1GB</div>
+                                    <p class="text-xs mt-1 text-slate-500">Node A</p>
+                                </div>
+                                <div class="text-center">
+                                    <div
+                                        class="w-20 h-14 bg-blue-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                        Replica 2<br />1GB</div>
+                                    <p class="text-xs mt-1 text-slate-500">Node B</p>
+                                </div>
+                                <div class="text-center">
+                                    <div
+                                        class="w-20 h-14 bg-blue-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                        Replica 3<br />1GB</div>
+                                    <p class="text-xs mt-1 text-slate-500">Node C</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Failure Domain Strategy -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Failure Domain Strategy</h4>
+                        <p class="text-slate-600 mb-3">Smart placement prevents correlated failures. Systems use
+                            <strong>rack-aware</strong> and <strong>datacenter-aware</strong> placement:
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-slate-600 text-sm">
+                            <li><strong>Rack-aware:</strong> 1 copy in Rack A, 2 copies in Rack B (different nodes)</li>
+                            <li><strong>AZ-aware:</strong> Replicas spread across availability zones</li>
+                            <li><strong>Region-aware:</strong> Cross-region replication for disaster recovery</li>
+                        </ul>
+                    </div>
+
+                    <!-- Consistency Models -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Consistency Models</h4>
+                        <div class="space-y-3">
+                            <div class="bg-blue-50 p-3 rounded border-l-4 border-blue-500">
+                                <p class="font-semibold text-blue-800">Strong Consistency</p>
+                                <p class="text-blue-700 text-sm">All replicas updated synchronously. Higher latency, but
+                                    guaranteed consistency.</p>
+                            </div>
+                            <div class="bg-blue-50 p-3 rounded border-l-4 border-blue-300">
+                                <p class="font-semibold text-blue-800">Eventual Consistency</p>
+                                <p class="text-blue-700 text-sm">Asynchronous updates. Lower latency, temporary
+                                    inconsistency possible.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-100 p-4 rounded-lg">
+                        <p class="text-blue-800 font-semibold">Storage Overhead: 200% (3x replication)</p>
+                        <p class="text-blue-700 text-sm mt-1">Trade-off: High storage cost for operational simplicity
+                            and performance</p>
+                    </div>
+                </div>
+
+                <div class="card p-6">
+                    <h3 class="text-2xl font-semibold mb-4 text-teal-600">Erasure Coding: Mathematical Redundancy</h3>
+
+                    <!-- Core Concept -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Core Principle</h4>
+                        <p class="text-slate-600 mb-4">Uses mathematical algorithms (typically Reed-Solomon) to create
+                            redundancy without full duplication. Think of it as creating a "mathematical puzzle" where
+                            you only need some pieces to reconstruct the whole.</p>
+
+                        <div class="bg-slate-100 p-4 rounded-lg mb-4">
+                            <div class="flex items-center justify-center mb-2">
+                                <div
+                                    class="w-24 h-16 bg-slate-800 text-white flex items-center justify-center rounded font-mono text-sm">
+                                    Original<br />1GB File</div>
+                            </div>
+                            <div class="flex justify-center items-center my-4">
+                                <span class="text-4xl text-teal-500">&#8595;</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div
+                                    class="w-full h-12 bg-teal-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                    D1<br />167MB</div>
+                                <div
+                                    class="w-full h-12 bg-teal-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                    D2<br />167MB</div>
+                                <div
+                                    class="w-full h-12 bg-teal-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                    D3<br />167MB</div>
+                                <div
+                                    class="w-full h-12 bg-teal-500 text-white flex items-center justify-center rounded font-mono text-xs">
+                                    D4<br />167MB</div>
+                                <div
+                                    class="w-full h-12 bg-teal-300 text-teal-800 flex items-center justify-center rounded font-mono text-xs">
+                                    P1<br />167MB</div>
+                                <div
+                                    class="w-full h-12 bg-teal-300 text-teal-800 flex items-center justify-center rounded font-mono text-xs">
+                                    P2<br />167MB</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mathematical Process -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Step-by-Step Process</h4>
+                        <ol class="list-decimal list-inside space-y-3 text-slate-600">
+                            <li><strong>Stripe & Split:</strong> File divided into k equal-sized data chunks</li>
+                            <li><strong>Matrix Math:</strong> Reed-Solomon encoding creates m parity chunks using Galois
+                                Field arithmetic</li>
+                            <li><strong>Distribute:</strong> All k+m chunks stored on different nodes/drives</li>
+                            <li><strong>Fault Tolerance:</strong> Can lose any m chunks and still reconstruct original
+                                data</li>
+                        </ol>
+                    </div>
+
+                    <!-- Reed-Solomon Deep Dive -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Reed-Solomon Algorithm</h4>
+                        <div class="bg-teal-50 p-4 rounded-lg">
+                            <p class="text-teal-800 text-sm mb-2"><strong>Mathematical Foundation:</strong></p>
+                            <p class="text-teal-700 text-sm mb-3">Uses polynomial interpolation over finite fields
+                                (Galois Fields). Each parity chunk is essentially a polynomial evaluation at different
+                                points.</p>
+                            <div class="bg-white p-3 rounded border">
+                                <p class="font-mono text-sm text-slate-700">P₁ = a₁D₁ + a₂D₂ + a₃D₃ + a₄D₄</p>
+                                <p class="font-mono text-sm text-slate-700">P₂ = b₁D₁ + b₂D₂ + b₃D₃ + b₄D₄</p>
+                                <p class="text-xs text-slate-500 mt-1">Where a₁, a₂... b₁, b₂... are carefully chosen
+                                    coefficients</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Common Schemes -->
+                    <div class="mb-6">
+                        <h4 class="font-bold text-lg text-slate-800 mb-3">Popular EC Schemes</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between items-center bg-slate-50 p-2 rounded">
+                                <span class="font-semibold">RS(6,3)</span>
+                                <span class="text-slate-600">50% overhead, tolerates 3 failures</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-slate-50 p-2 rounded">
+                                <span class="font-semibold">RS(10,4)</span>
+                                <span class="text-slate-600">40% overhead, tolerates 4 failures</span>
+                            </div>
+                            <div class="flex justify-between items-center bg-slate-50 p-2 rounded">
+                                <span class="font-semibold">RS(12,4)</span>
+                                <span class="text-slate-600">33% overhead, tolerates 4 failures</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-teal-100 p-4 rounded-lg">
+                        <p class="text-teal-800 font-semibold">Storage Overhead: 40-50% (typical)</p>
+                        <p class="text-teal-700 text-sm mt-1">Trade-off: Complex operations for massive storage savings
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Topics -->
+            <div class="mt-12 card p-6">
+                <h3 class="text-2xl font-semibold mb-6 text-center text-slate-800">Advanced Considerations</h3>
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="bg-purple-50 p-4 rounded-lg border-l-4 border-purple-500">
+                        <h4 class="font-bold text-purple-800 mb-2">Locally Repairable Codes (LRC)</h4>
+                        <p class="text-purple-700 text-sm">Modern evolution of EC used by Azure. Reduces rebuild network
+                            traffic by creating "local" parity within subsets of data chunks. Example: RS(12,4) with 2
+                            local parities can often repair with just 3 chunks instead of 12.</p>
+                    </div>
+                    <div class="bg-amber-50 p-4 rounded-lg border-l-4 border-amber-500">
+                        <h4 class="font-bold text-amber-800 mb-2">Chunk Size Optimization</h4>
+                        <p class="text-amber-700 text-sm">Larger chunks = fewer metadata ops but higher RAM usage during
+                            encoding/decoding. Typical range: 1MB-64MB. Cloud providers often use 1MB chunks for optimal
+                            balance of performance and resource usage.</p>
+                    </div>
+                    <div class="bg-rose-50 p-4 rounded-lg border-l-4 border-rose-500">
+                        <h4 class="font-bold text-rose-800 mb-2">CPU vs Network Trade-off</h4>
+                        <p class="text-rose-700 text-sm">EC is CPU-intensive but network-efficient for normal ops.
+                            During rebuilds, it becomes network-intensive. Modern systems use hardware acceleration
+                            (Intel ISA-L) or GPU compute for encoding/decoding.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tradeoffs" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center mb-10 text-slate-800">The Core Trade-off Dashboard</h2>
+            <div class="card p-4 sm:p-6 lg:p-8">
+                <div class="mb-6 flex justify-center flex-wrap gap-2">
+                    <button id="tab-efficiency"
+                        class="tab px-4 py-2 rounded-md font-medium text-slate-700 bg-slate-200 hover:bg-slate-300 transition">💰
+                        Storage Efficiency</button>
+                    <button id="tab-reliability"
+                        class="tab px-4 py-2 rounded-md font-medium text-slate-700 bg-slate-200 hover:bg-slate-300 transition">🛡️
+                        Reliability</button>
+                    <button id="tab-performance"
+                        class="tab px-4 py-2 rounded-md font-medium text-slate-700 bg-slate-200 hover:bg-slate-300 transition">⚡
+                        Performance</button>
+                </div>
+
+                <div id="content-efficiency" class="tradeoff-content fade-in">
+                    <h3 class="text-xl font-semibold text-center mb-2">Storage Overhead Comparison</h3>
+                    <p class="text-center text-slate-600 mb-6 max-w-2xl mx-auto">Erasure Coding's primary advantage is
+                        its dramatic reduction in storage costs. Use the slider to see the impact on physical storage
+                        needs for a given logical dataset.</p>
+                    <div class="md:flex md:items-center md:gap-8">
+                        <div class="flex-grow mb-6 md:mb-0">
+                            <div class="chart-container">
+                                <canvas id="efficiencyChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="flex-shrink-0 md:w-72">
+                            <label for="dataSizeSlider" class="block font-medium text-slate-700">Logical Data Size:
+                                <span id="dataSizeLabel" class="font-bold text-sky-600">1000 TB</span></label>
+                            <input id="dataSizeSlider" type="range" min="100" max="10000" value="1000"
+                                class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer mt-2">
+
+                            <div class="mt-6">
+                                <label for="ecSchemeSelector" class="block font-medium text-slate-700">EC
+                                    Scheme:</label>
+                                <select id="ecSchemeSelector"
+                                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-slate-300 focus:outline-none focus:ring-sky-500 focus:border-sky-500 sm:text-sm rounded-md">
+                                    <option value="1.5" data-k="6" data-m="3">RS (6,3) - 50% Overhead</option>
+                                    <option value="1.4" data-k="10" data-m="4" selected>RS (10,4) - 40% Overhead
+                                    </option>
+                                    <option value="1.25" data-k="8" data-m="2">RS (8,2) - 25% Overhead</option>
+                                </select>
+                            </div>
+                            <div class="mt-6 bg-slate-100 p-4 rounded-lg">
+                                <h4 class="font-semibold text-slate-800">Physical Storage Required:</h4>
+                                <p class="text-sm text-slate-600 mt-2">Replication (3x): <strong id="repStorage"
+                                        class="text-blue-600">3000 TB</strong></p>
+                                <p class="text-sm text-slate-600 mt-1">Erasure Coding: <strong id="ecStorage"
+                                        class="text-teal-600">1400 TB</strong></p>
+                            </div>
+                            <div class="mt-4 text-xs text-slate-500 p-2 bg-amber-50 rounded-md"><strong>Note:</strong>
+                                EC is inefficient for very small files (e.g., <1MB) as the computational and metadata
+                                    overhead can outweigh the storage savings.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="content-reliability" class="tradeoff-content hidden fade-in">
+                        <h3 class="text-xl font-semibold text-center mb-2">Fault Tolerance Simulator</h3>
+                        <p class="text-center text-slate-600 mb-6 max-w-2xl mx-auto">Click on servers to simulate
+                            failures. EC schemes provide higher fault tolerance, leading to vastly better **Mean Time To
+                            Failure (MTTF)** and enabling the "11 nines" (99.999999999%) durability claims of cloud
+                            providers.</p>
+                        <div class="grid md:grid-cols-2 gap-8">
+                            <div>
+                                <h4 class="text-lg font-semibold text-center mb-4 text-blue-600">Replication (3x)</h4>
+                                <div id="replication-sim" class="grid grid-cols-3 gap-4 p-4 bg-slate-100 rounded-lg">
+                                </div>
+                                <div class="mt-4 text-center p-2 rounded-md" id="replication-status">
+                                    <p class="font-medium">Status: <span class="font-bold">Healthy</span></p>
+                                    <p class="text-sm text-slate-500">Can tolerate up to 2 failures.</p>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-semibold text-center mb-4 text-teal-600">Erasure Coding (RS
+                                    10,4)</h4>
+                                <div id="ec-sim" class="grid grid-cols-7 gap-2 p-4 bg-slate-100 rounded-lg"></div>
+                                <div class="mt-4 text-center p-2 rounded-md" id="ec-status">
+                                    <p class="font-medium">Status: <span class="font-bold">Healthy</span></p>
+                                    <p class="text-sm text-slate-500">Can tolerate up to 4 failures.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-center mt-6">
+                            <button id="reset-sim"
+                                class="px-4 py-2 bg-sky-600 text-white rounded-md hover:bg-sky-700 transition">Reset
+                                Simulation</button>
+                        </div>
+                    </div>
+
+                    <div id="content-performance" class="tradeoff-content hidden fade-in">
+                        <h3 class="text-xl font-semibold text-center mb-2">Performance Profile Comparison</h3>
+                        <p class="text-center text-slate-600 mb-6 max-w-2xl mx-auto">Performance is not monolithic. It
+                            varies dramatically based on the operation (read, write) and the system state (normal vs.
+                            degraded). Replication excels in reads, especially during failures.</p>
+                        <div class="md:grid md:grid-cols-2 md:gap-8 md:items-center">
+                            <div>
+                                <div class="chart-container">
+                                    <canvas id="performanceChart"></canvas>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg mb-4">
+                                    <h4 class="font-bold text-blue-800">Replication's Edge: Fast Degraded Reads</h4>
+                                    <p class="text-sm text-blue-700 mt-1">When a node fails, a read request is simply
+                                        redirected to another healthy copy. The performance impact is minimal, making it
+                                        ideal for systems requiring high availability.</p>
+                                </div>
+                                <div class="bg-teal-50 border-l-4 border-teal-500 p-4 rounded-r-lg">
+                                    <h4 class="font-bold text-teal-800">EC's Challenge: Slow Degraded Reads</h4>
+                                    <p class="text-sm text-teal-700 mt-1">A degraded read is extremely slow. The system
+                                        must perform an **on-the-fly reconstruction**: read 'k' chunks from other nodes,
+                                        transfer them across the network, and perform CPU-intensive decoding before
+                                        returning data. This high latency is unacceptable for many applications.</p>
+                                </div>
+                                <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg mt-4">
+                                    <h4 class="font-bold text-red-800">The Rebuild Storm</h4>
+                                    <p class="text-sm text-red-700 mt-1">Rebuilding a failed EC node is also intensive,
+                                        as it must read 'k' chunks for every one lost chunk. This can saturate network
+                                        and CPU resources, impacting overall cluster performance.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+        </section>
+
+        <section id="interview-guide" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center mb-2 text-slate-800">System Design Interview Playbook</h2>
+            <p class="text-center text-slate-600 mb-10 max-w-3xl mx-auto">Master the storage redundancy decision with
+                this comprehensive framework. Includes real interview examples, common follow-up questions, and
+                expert-level insights that will set you apart.</p>
+
+            <div class="card p-6 lg:p-8">
+                <!-- Decision Framework -->
+                <h3 class="text-2xl font-semibold mb-6 text-center text-slate-700">The Complete Decision Framework</h3>
+
+                <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 text-center mb-12">
+                    <div class="bg-gradient-to-br from-slate-50 to-blue-50 p-6 rounded-lg border border-slate-200">
+                        <div class="text-4xl mb-3">🔍</div>
+                        <h4 class="font-bold text-sky-600 mb-2">1. Data Characterization</h4>
+                        <p class="text-sm text-slate-600">Classify data by access patterns, size, and lifecycle. This
+                            determines your storage tier strategy.</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-slate-50 to-purple-50 p-6 rounded-lg border border-slate-200">
+                        <div class="text-4xl mb-3">⚖️</div>
+                        <h4 class="font-bold text-sky-600 mb-2">2. Requirements Analysis</h4>
+                        <p class="text-sm text-slate-600">Define SLAs for durability, availability, consistency, and
+                            performance. Set cost constraints.</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-slate-50 to-green-50 p-6 rounded-lg border border-slate-200">
+                        <div class="text-4xl mb-3">🎯</div>
+                        <h4 class="font-bold text-sky-600 mb-2">3. Technology Selection</h4>
+                        <p class="text-sm text-slate-600">Choose replication vs EC based on data characteristics and
+                            requirements. Justify your decision.</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-slate-50 to-orange-50 p-6 rounded-lg border border-slate-200">
+                        <div class="text-4xl mb-3">🔄</div>
+                        <h4 class="font-bold text-sky-600 mb-2">4. Hybrid Architecture</h4>
+                        <p class="text-sm text-slate-600">Design intelligent data placement policies. Show understanding
+                            of real-world complexities.</p>
+                    </div>
+                </div>
+
+                <!-- Detailed Breakdown -->
+                <div class="space-y-8">
+                    <!-- Step 1: Data Characterization -->
+                    <div class="border border-slate-200 rounded-lg p-6">
+                        <h4 class="text-xl font-bold text-slate-800 mb-4">
+                            <span class="text-blue-600">Step 1:</span> Data Characterization Matrix
+                        </h4>
+                        <p class="text-slate-600 mb-4">Ask these specific questions to build a complete data profile:
+                        </p>
+
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div>
+                                <h5 class="font-semibold text-slate-800 mb-3">Access Pattern Analysis</h5>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex items-start space-x-2">
+                                        <span class="font-medium text-blue-600 min-w-0">Hot Data:</span>
+                                        <span class="text-slate-600">Frequently accessed, latency-sensitive (thumbnails,
+                                            active databases)</span>
+                                    </div>
+                                    <div class="flex items-start space-x-2">
+                                        <span class="font-medium text-green-600 min-w-0">Warm Data:</span>
+                                        <span class="text-slate-600">Occasional access, moderate latency tolerance
+                                            (recent logs, analytics data)</span>
+                                    </div>
+                                    <div class="flex items-start space-x-2">
+                                        <span class="font-medium text-purple-600 min-w-0">Cold Data:</span>
+                                        <span class="text-slate-600">Rare access, high latency tolerance (archives,
+                                            compliance data)</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <h5 class="font-semibold text-slate-800 mb-3">Technical Characteristics</h5>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex items-start space-x-2">
+                                        <span class="font-medium text-slate-700 min-w-0">File Size:</span>
+                                        <span class="text-slate-600">Small files (<1MB) favor replication due to EC
+                                                overhead</span>
+                                    </div>
+                                    <div class="flex items-start space-x-2">
+                                        <span class="font-medium text-slate-700 min-w-0">I/O Pattern:</span>
+                                        <span class="text-slate-600">Random vs sequential, read/write ratio</span>
+                                    </div>
+                                    <div class="flex items-start space-x-2">
+                                        <span class="font-medium text-slate-700 min-w-0">Mutability:</span>
+                                        <span class="text-slate-600">WORM data suits EC better (no update
+                                            complexity)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 bg-blue-50 p-4 rounded-lg border-l-4 border-blue-500">
+                            <p class="font-semibold text-blue-800 mb-2">💡 Interview Tip: The "Data Temperature"
+                                Question</p>
+                            <p class="text-blue-700 text-sm">Always ask "What's the data access pattern?" This single
+                                question unlocks the entire storage strategy. Hot data → replication priority. Cold data
+                                → EC opportunity.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Requirements Analysis -->
+                    <div class="border border-slate-200 rounded-lg p-6">
+                        <h4 class="text-xl font-bold text-slate-800 mb-4">
+                            <span class="text-purple-600">Step 2:</span> Requirements Analysis Deep Dive
+                        </h4>
+
+                        <div class="grid lg:grid-cols-3 gap-6">
+                            <div class="bg-red-50 p-4 rounded-lg">
+                                <h5 class="font-semibold text-red-800 mb-3">🔥 Performance SLAs</h5>
+                                <ul class="text-sm text-red-700 space-y-2">
+                                    <li><strong>Read Latency:</strong> P99 < 10ms? Replication favored</li>
+                                    <li><strong>Write Throughput:</strong> High concurrent writes? Consider consistency
+                                        model</li>
+                                    <li><strong>Degraded Performance:</strong> Can you tolerate 10x slower reads during
+                                        failures?</li>
+                                </ul>
+                            </div>
+                            <div class="bg-green-50 p-4 rounded-lg">
+                                <h5 class="font-semibold text-green-800 mb-3">💰 Cost Constraints</h5>
+                                <ul class="text-sm text-green-700 space-y-2">
+                                    <li><strong>Storage Cost:</strong> $X per TB per month budget</li>
+                                    <li><strong>Network Cost:</strong> Cross-AZ transfer pricing impact</li>
+                                    <li><strong>Compute Cost:</strong> CPU cycles for encoding/decoding</li>
+                                </ul>
+                            </div>
+                            <div class="bg-blue-50 p-4 rounded-lg">
+                                <h5 class="font-semibold text-blue-800 mb-3">🛡️ Reliability Goals</h5>
+                                <ul class="text-sm text-blue-700 space-y-2">
+                                    <li><strong>Durability:</strong> 99.999999999% (11 nines) requires EC scale</li>
+                                    <li><strong>Availability:</strong> Planned vs unplanned downtime tolerance</li>
+                                    <li><strong>RTO/RPO:</strong> Disaster recovery time objectives</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 bg-yellow-50 p-4 rounded-lg border-l-4 border-yellow-500">
+                            <p class="font-semibold text-yellow-800 mb-2">⚠️ Common Interview Trap: The "Best" Choice
+                            </p>
+                            <p class="text-yellow-700 text-sm">There's no universal "best" choice. Always respond with:
+                                "It depends on the requirements. Let me clarify the priorities first..." This shows
+                                mature engineering thinking.</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Technology Selection -->
+                    <div class="border border-slate-200 rounded-lg p-6">
+                        <h4 class="text-xl font-bold text-slate-800 mb-4">
+                            <span class="text-green-600">Step 3:</span> Technology Selection Decision Tree
+                        </h4>
+
+                        <div class="bg-slate-50 p-6 rounded-lg">
+                            <div class="space-y-6">
+                                <!-- Decision Flow -->
+                                <div class="text-center">
+                                    <div
+                                        class="inline-block bg-white p-4 rounded-lg border-2 border-slate-300 shadow-sm">
+                                        <p class="font-semibold text-slate-800">Start: What's the primary workload?</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid md:grid-cols-2 gap-8">
+                                    <!-- Replication Path -->
+                                    <div class="space-y-4">
+                                        <div class="bg-blue-100 p-4 rounded-lg border-l-4 border-blue-500">
+                                            <h5 class="font-bold text-blue-800 mb-2">Choose Replication When:</h5>
+                                            <ul class="text-sm text-blue-700 space-y-1">
+                                                <li>• Latency is critical (< 10ms reads)</li>
+                                                <li>• High random read workload</li>
+                                                <li>• Need fast failure recovery</li>
+                                                <li>• Small file sizes (< 1MB)</li>
+                                                <li>• Operational simplicity priority</li>
+                                                <li>• Strong consistency required</li>
+                                            </ul>
+                                        </div>
+                                        <div class="text-center">
+                                            <div
+                                                class="inline-block bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold">
+                                                Examples: Databases, Caches, Message Queues
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- EC Path -->
+                                    <div class="space-y-4">
+                                        <div class="bg-teal-100 p-4 rounded-lg border-l-4 border-teal-500">
+                                            <h5 class="font-bold text-teal-800 mb-2">Choose Erasure Coding When:</h5>
+                                            <ul class="text-sm text-teal-700 space-y-1">
+                                                <li>• Storage cost is primary concern</li>
+                                                <li>• Large file sizes (> 10MB)</li>
+                                                <li>• Write-once, read-many pattern</li>
+                                                <li>• Can tolerate higher latency</li>
+                                                <li>• Need extreme durability</li>
+                                                <li>• Massive scale storage (PB+)</li>
+                                            </ul>
+                                        </div>
+                                        <div class="text-center">
+                                            <div
+                                                class="inline-block bg-teal-500 text-white px-4 py-2 rounded-lg font-semibold">
+                                                Examples: Object Storage, Data Lakes, Archives
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Parameter Selection -->
+                        <div class="mt-6">
+                            <h5 class="font-semibold text-slate-800 mb-3">EC Parameter Selection (k, m)</h5>
+                            <div class="grid md:grid-cols-3 gap-4 text-sm">
+                                <div class="bg-white p-3 rounded border">
+                                    <p class="font-semibold text-slate-800">RS(6,3) - Conservative</p>
+                                    <p class="text-slate-600">50% overhead, good for smaller clusters</p>
+                                </div>
+                                <div class="bg-white p-3 rounded border">
+                                    <p class="font-semibold text-slate-800">RS(10,4) - Balanced</p>
+                                    <p class="text-slate-600">40% overhead, industry standard</p>
+                                </div>
+                                <div class="bg-white p-3 rounded border">
+                                    <p class="font-semibold text-slate-800">RS(14,4) - Aggressive</p>
+                                    <p class="text-slate-600">28% overhead, large clusters only</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Hybrid Architecture -->
+                    <div class="border border-slate-200 rounded-lg p-6">
+                        <h4 class="text-xl font-bold text-slate-800 mb-4">
+                            <span class="text-orange-600">Step 4:</span> Advanced Hybrid Strategies
+                        </h4>
+
+                        <p class="text-slate-600 mb-6">Show expert-level thinking by proposing hybrid architectures.
+                            This demonstrates understanding of real-world complexity and optimization strategies.</p>
+
+                        <div class="space-y-6">
+                            <!-- Strategy 1: Tiered Storage -->
+                            <div class="bg-gradient-to-r from-blue-50 to-teal-50 p-5 rounded-lg border">
+                                <h5 class="font-bold text-slate-800 mb-3">🏗️ Strategy 1: Intelligent Tiered Storage
+                                </h5>
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <div>
+                                        <p class="font-semibold text-blue-700 mb-2">Hot Tier (Replication)</p>
+                                        <ul class="text-sm text-slate-600 space-y-1">
+                                            <li>• Recent data (< 30 days)</li>
+                                            <li>• SSD storage with 3x replication</li>
+                                            <li>• < 5ms read latency guarantee</li>
+                                            <li>• Auto-promotion on access frequency</li>
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-teal-700 mb-2">Cold Tier (EC)</p>
+                                        <ul class="text-sm text-slate-600 space-y-1">
+                                            <li>• Aged data (> 90 days)</li>
+                                            <li>• HDD storage with RS(10,4)</li>
+                                            <li>• < 100ms read latency acceptable</li>
+                                            <li>• Lifecycle policies drive transition</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Strategy 2: Workload Segregation -->
+                            <div class="bg-gradient-to-r from-purple-50 to-pink-50 p-5 rounded-lg border">
+                                <h5 class="font-bold text-slate-800 mb-3">📊 Strategy 2: Workload-Based Segregation</h5>
+                                <div class="space-y-3">
+                                    <div class="flex items-start space-x-3">
+                                        <div class="bg-purple-500 w-4 h-4 rounded-full mt-0.5"></div>
+                                        <div>
+                                            <p class="font-semibold text-slate-800">Metadata & Indexes → Replication</p>
+                                            <p class="text-sm text-slate-600">Small, frequently accessed,
+                                                latency-critical data</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start space-x-3">
+                                        <div class="bg-pink-500 w-4 h-4 rounded-full mt-0.5"></div>
+                                        <div>
+                                            <p class="font-semibold text-slate-800">Blob Data → Erasure Coding</p>
+                                            <p class="text-sm text-slate-600">Large payloads where throughput matters
+                                                more than latency</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Strategy 3: Geographic Distribution -->
+                            <div class="bg-gradient-to-r from-green-50 to-emerald-50 p-5 rounded-lg border">
+                                <h5 class="font-bold text-slate-800 mb-3">🌍 Strategy 3: Geographic Hybrid</h5>
+                                <div class="space-y-3 text-sm">
+                                    <p><strong>Local Region:</strong> 3x replication for low latency</p>
+                                    <p><strong>Cross-Region DR:</strong> EC-encoded backups for cost-effective disaster
+                                        recovery</p>
+                                    <p><strong>Edge Caching:</strong> Replicated cache at edge locations, EC in origin
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 bg-indigo-50 p-4 rounded-lg border-l-4 border-indigo-500">
+                            <p class="font-semibold text-indigo-800 mb-2">🎓 Advanced Topic: Mention These for Extra
+                                Credit</p>
+                            <ul class="text-indigo-700 text-sm space-y-1">
+                                <li>• <strong>Locally Repairable Codes (LRC):</strong> Microsoft's innovation to reduce
+                                    rebuild traffic</li>
+                                <li>• <strong>Progressive degradation:</strong> How performance gracefully degrades
+                                    under failures</li>
+                                <li>• <strong>Proactive rebuilding:</strong> Triggering rebuilds before reaching fault
+                                    tolerance limits</li>
+                                <li>• <strong>Network topology awareness:</strong> Optimizing placement for bandwidth
+                                    and latency</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-12 border-slate-300">
+
+                <!-- Real Interview Scenario -->
+                <h3 class="text-2xl font-semibold mb-6 text-center text-slate-700">🎯 Complete Interview Walkthrough
+                </h3>
+                <p class="text-center text-slate-600 mb-8 max-w-3xl mx-auto">Let's apply our framework to a realistic
+                    interview scenario. Pay attention to how we gather requirements, justify decisions, and show depth
+                    of knowledge.</p>
+
+                <div class="bg-gradient-to-br from-slate-50 to-blue-50 border-2 border-slate-200 rounded-lg p-8">
+                    <div class="mb-8">
+                        <h4 class="text-xl font-bold text-slate-800 mb-4">
+                            🗣️ Scenario: "Design the storage layer for a global photo sharing service like Instagram"
+                        </h4>
+
+                        <!-- Question Phase -->
+                        <div class="space-y-6">
+                            <div class="bg-white p-5 rounded-lg border border-slate-200">
+                                <h5 class="font-semibold text-slate-800 mb-3 text-lg">Phase 1: Requirements Gathering
+                                    (First 5 minutes)</h5>
+                                <div class="space-y-3">
+                                    <div class="border-l-4 border-blue-500 pl-4">
+                                        <p class="font-semibold text-slate-800">"Let me understand the data
+                                            characteristics first..."</p>
+                                        <ul class="text-sm text-slate-600 mt-2 space-y-1">
+                                            <li>• What's the typical file size range? (Clarify: thumbnails vs full
+                                                resolution)</li>
+                                            <li>• What's the access pattern? (Hot: recent uploads, Cold: old photos)
+                                            </li>
+                                            <li>• How long do users typically engage with content? (Determines caching
+                                                strategy)</li>
+                                            <li>• What are the read/write ratios? (Heavily read-optimized)</li>
+                                            <li>• Any compliance requirements for data retention?</li>
+                                        </ul>
+                                    </div>
+                                    <div class="border-l-4 border-green-500 pl-4">
+                                        <p class="font-semibold text-slate-800">"What are our non-functional
+                                            requirements?"</p>
+                                        <ul class="text-sm text-slate-600 mt-2 space-y-1">
+                                            <li>• Target latency for image loading? (< 200ms for good UX)</li>
+                                            <li>• Expected scale? (Billions of photos, PB+ storage)</li>
+                                            <li>• Budget constraints? (Storage cost is major factor at scale)</li>
+                                            <li>• Durability requirements? (Can't lose user photos - 11 nines)</li>
+                                            <li>• Global availability needs? (Multi-region deployment)</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Analysis Phase -->
+                            <div class="bg-white p-5 rounded-lg border border-slate-200">
+                                <h5 class="font-semibold text-slate-800 mb-3 text-lg">Phase 2: Data Classification &
+                                    Analysis</h5>
+                                <div class="grid md:grid-cols-3 gap-4">
+                                    <div class="bg-red-50 p-4 rounded-lg border border-red-200">
+                                        <h6 class="font-bold text-red-800 mb-2">Hot Data (Thumbnails)</h6>
+                                        <ul class="text-xs text-red-700 space-y-1">
+                                            <li>• Size: 10-50KB each</li>
+                                            <li>• Access: Very frequent</li>
+                                            <li>• Latency: Critical (< 50ms)</li>
+                                            <li>• Pattern: High concurrent reads</li>
+                                            <li>• <strong>Strategy: 3x Replication</strong></li>
+                                        </ul>
+                                    </div>
+                                    <div class="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+                                        <h6 class="font-bold text-yellow-800 mb-2">Warm Data (Recent Full-Res)</h6>
+                                        <ul class="text-xs text-yellow-700 space-y-1">
+                                            <li>• Size: 2-10MB each</li>
+                                            <li>• Access: Moderate</li>
+                                            <li>• Latency: Acceptable (< 500ms)</li>
+                                            <li>• Pattern: Sequential reads</li>
+                                            <li>• <strong>Strategy: RS(6,3) EC</strong></li>
+                                        </ul>
+                                    </div>
+                                    <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                        <h6 class="font-bold text-blue-800 mb-2">Cold Data (Archive)</h6>
+                                        <ul class="text-xs text-blue-700 space-y-1">
+                                            <li>• Size: Original + metadata</li>
+                                            <li>• Access: Rare</li>
+                                            <li>• Latency: High tolerance (< 2s)</li>
+                                            <li>• Pattern: Infrequent reads</li>
+                                            <li>• <strong>Strategy: RS(12,4) EC</strong></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Architecture Phase -->
+                            <div class="bg-white p-5 rounded-lg border border-slate-200">
+                                <h5 class="font-semibold text-slate-800 mb-3 text-lg">Phase 3: Hybrid Architecture
+                                    Design</h5>
+                                <div class="space-y-4">
+                                    <div class="border border-slate-200 p-4 rounded-lg">
+                                        <h6 class="font-bold text-slate-800 mb-2">🚀 Upload Pipeline</h6>
+                                        <ol class="text-sm text-slate-600 space-y-1 list-decimal list-inside">
+                                            <li>Original photo uploaded to <strong>staging area</strong> (3x replication
+                                                for availability)</li>
+                                            <li>Generate thumbnails → store in <strong>hot tier</strong> (3x
+                                                replication, SSD, CDN)</li>
+                                            <li>Async: Move original to <strong>warm tier</strong> (RS 6,3 EC, mixed
+                                                storage)</li>
+                                            <li>After 90 days: Transition to <strong>cold tier</strong> (RS 12,4 EC,
+                                                HDD)</li>
+                                        </ol>
+                                    </div>
+                                    <div class="border border-slate-200 p-4 rounded-lg">
+                                        <h6 class="font-bold text-slate-800 mb-2">📱 Read Path Optimization</h6>
+                                        <ul class="text-sm text-slate-600 space-y-1">
+                                            <li>• <strong>Feed loading:</strong> Thumbnails from replicated cache (<
+                                                    50ms)</li>
+                                            <li>• <strong>Full photo view:</strong> Warm tier EC with preloading (<
+                                                    500ms)</li>
+                                            <li>• <strong>Old photo access:</strong> Cold tier EC with progressive
+                                                loading</li>
+                                            <li>• <strong>Global optimization:</strong> Edge caches in major regions
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Advanced Discussion -->
+                            <div class="bg-white p-5 rounded-lg border border-slate-200">
+                                <h5 class="font-semibold text-slate-800 mb-3 text-lg">Phase 4: Advanced Considerations &
+                                    Trade-offs</h5>
+                                <div class="grid md:grid-cols-2 gap-6">
+                                    <div>
+                                        <h6 class="font-semibold text-slate-800 mb-2">Cost Analysis</h6>
+                                        <ul class="text-sm text-slate-600 space-y-1">
+                                            <li>• Thumbnail storage: 5% of total data, 50% of storage cost</li>
+                                            <li>• EC savings: ~60% cost reduction on bulk storage</li>
+                                            <li>• Network: Cross-AZ transfer during EC rebuilds</li>
+                                            <li>• Compute: CPU cost for encoding/decoding operations</li>
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h6 class="font-semibold text-slate-800 mb-2">Operational Considerations</h6>
+                                        <ul class="text-sm text-slate-600 space-y-1">
+                                            <li>• Monitoring: Different SLA tracking per tier</li>
+                                            <li>• Alerting: EC rebuild progress and performance</li>
+                                            <li>• Capacity planning: Different growth rates per tier</li>
+                                            <li>• Disaster recovery: Cross-region EC for archives</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Expert Tips -->
+                    <div class="bg-indigo-100 border border-indigo-300 rounded-lg p-6">
+                        <h5 class="font-bold text-indigo-900 mb-3">🏆 Interview Success Tips</h5>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <h6 class="font-semibold text-indigo-800 mb-2">What Impresses Interviewers:</h6>
+                                <ul class="text-sm text-indigo-700 space-y-1">
+                                    <li>✅ Asking clarifying questions before proposing solutions</li>
+                                    <li>✅ Quantifying trade-offs with realistic numbers</li>
+                                    <li>✅ Mentioning modern innovations (LRC, hardware acceleration)</li>
+                                    <li>✅ Discussing operational complexities, not just happy path</li>
+                                    <li>✅ Showing awareness of cloud provider implementations</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h6 class="font-semibold text-indigo-800 mb-2">Common Mistakes to Avoid:</h6>
+                                <ul class="text-sm text-indigo-700 space-y-1">
+                                    <li>❌ Jumping to solutions without understanding requirements</li>
+                                    <li>❌ Claiming one approach is universally better</li>
+                                    <li>❌ Ignoring the cost implications of your choices</li>
+                                    <li>❌ Not considering failure scenarios and rebuilds</li>
+                                    <li>❌ Forgetting about consistency and durability guarantees</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Follow-up Questions -->
+                <div class="mt-12 bg-slate-50 border border-slate-200 rounded-lg p-6">
+                    <h4 class="text-xl font-bold text-slate-800 mb-4 text-center">🤔 Common Follow-up Questions & Expert
+                        Answers</h4>
+                    <div class="space-y-4">
+                        <div class="bg-white p-4 rounded-lg border border-slate-200">
+                            <p class="font-semibold text-slate-800 mb-2">"How would you handle a rack failure in your EC
+                                system?"</p>
+                            <p class="text-slate-600 text-sm"><strong>Expert Answer:</strong> "I'd implement rack-aware
+                                placement ensuring no single rack has more than 'm' chunks for any stripe. During rack
+                                failure, we'd trigger proactive rebuilding from remaining chunks across other racks. The
+                                rebuild would be distributed across multiple nodes to avoid creating hotspots, and I'd
+                                implement throttling to maintain normal operation performance during the rebuild
+                                process."</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg border border-slate-200">
+                            <p class="font-semibold text-slate-800 mb-2">"What happens when you need to scale your EC
+                                cluster?"</p>
+                            <p class="text-slate-600 text-sm"><strong>Expert Answer:</strong> "Scaling EC is more
+                                complex than replication. New nodes can immediately participate in new stripes, but
+                                existing data isn't automatically balanced. I'd implement gradual restriping during
+                                low-traffic periods or use techniques like consistent hashing for placement. For
+                                immediate capacity, new data can use updated EC parameters (like RS 14,4 instead of RS
+                                10,4) while old data remains on the original scheme."</p>
+                        </div>
+                        <div class="bg-white p-4 rounded-lg border border-slate-200">
+                            <p class="font-semibold text-slate-800 mb-2">"How do you ensure consistency in a replicated
+                                system?"</p>
+                            <p class="text-slate-600 text-sm"><strong>Expert Answer:</strong> "It depends on the
+                                consistency requirements. For strong consistency, I'd use synchronous replication with
+                                techniques like Raft consensus or primary-backup with synchronous writes to all
+                                replicas. For eventual consistency, I'd use asynchronous replication with conflict
+                                resolution strategies. I'd also implement read-your-writes consistency by routing reads
+                                to the primary or using monotonic read consistency with version vectors."</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="use-cases" class="mb-16 scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center mb-10 text-slate-800">Real-World Implementations</h2>
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="card p-6 text-center">
+                    <img src="https://placehold.co/80x80/e2e8f0/334155?text=HDFS" class="mx-auto mb-4 rounded-full"
+                        alt="HDFS logo placeholder">
+                    <h3 class="text-xl font-semibold mb-2">Apache HDFS</h3>
+                    <p class="text-slate-600">Defaults to 3x replication. EC is a policy for "cold" data, but has
+                        limitations: it does not support critical operations like `append()` or `hflush()`, making it
+                        unsuitable for active data like databases.</p>
+                </div>
+                <div class="card p-6 text-center">
+                    <img src="https://placehold.co/80x80/e2e8f0/334155?text=Ceph" class="mx-auto mb-4 rounded-full"
+                        alt="Ceph logo placeholder">
+                    <h3 class="text-xl font-semibold mb-2">Ceph Storage</h3>
+                    <p class="text-slate-600">Offers both via pools. A common pattern is **cache tiering**: a fast,
+                        replicated SSD pool for hot data, which destages to a dense, cost-effective erasure-coded HDD
+                        pool. This offers the best of both worlds.</p>
+                </div>
+                <div class="card p-6 text-center">
+                    <img src="https://placehold.co/80x80/e2e8f0/334155?text=Cloud" class="mx-auto mb-4 rounded-full"
+                        alt="Cloud logo placeholder">
+                    <h3 class="text-xl font-semibold mb-2">Public Cloud (AWS, Azure, GCS)</h3>
+                    <p class="text-slate-600">Fundamentally built on erasure coding (often advanced LRCs) to achieve
+                        massive scale and durability. "Replication" is sold as a higher-level feature for geo-redundancy
+                        and disaster recovery.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="advisor" class="scroll-mt-20">
+            <h2 class="text-3xl font-bold text-center mb-2 text-slate-800">Quick Recommendation</h2>
+            <p class="text-center text-slate-600 mb-10 max-w-2xl mx-auto">Answer a few questions about your workload,
+                and get a tailored recommendation. The "right" choice is always context-dependent.</p>
+            <div class="card md:grid md:grid-cols-2 gap-8 p-6 lg:p-8">
+                <div id="advisor-form">
+                    <div class="mb-6">
+                        <label class="block font-semibold text-slate-800 mb-2">1. What is your primary workload?</label>
+                        <div class="space-y-2">
+                            <label
+                                class="flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="workload" value="replication"
+                                    class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500">
+                                <span class="ml-3 text-slate-700">Transactional (Databases, Message Queues)</span>
+                            </label>
+                            <label
+                                class="flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="workload" value="ec"
+                                    class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500">
+                                <span class="ml-3 text-slate-700">Archival / Big Data (Data Lakes, Backups)</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block font-semibold text-slate-800 mb-2">2. What is your top priority?</label>
+                        <div class="space-y-2">
+                            <label
+                                class="flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="priority" value="replication"
+                                    class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500">
+                                <span class="ml-3 text-slate-700">Lowest Read Latency (especially during
+                                    failures)</span>
+                            </label>
+                            <label
+                                class="flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                                <input type="radio" name="priority" value="ec"
+                                    class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500">
+                                <span class="ml-3 text-slate-700">Lowest Storage Cost / Highest Density</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div id="recommendation-box" class="bg-slate-100 rounded-lg p-6 flex items-center justify-center">
+                    <p class="text-slate-500 text-center">Your recommendation will appear here.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const navLinks = document.querySelectorAll('.nav-button');
+            const sections = document.querySelectorAll('main section');
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        navLinks.forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href').substring(1) === entry.target.id) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, { rootMargin: "-50% 0px -50% 0px" });
+
+            sections.forEach(section => observer.observe(section));
+
+            navLinks.forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+
+            const tabs = document.querySelectorAll('.tab');
+            const contents = document.querySelectorAll('.tradeoff-content');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+
+                    contents.forEach(content => content.classList.add('hidden'));
+                    const targetId = 'content-' + tab.id.split('-')[1];
+                    document.getElementById(targetId).classList.remove('hidden');
+                });
+            });
+
+            document.getElementById('tab-efficiency').click();
+
+            let efficiencyChart, performanceChart;
+
+            const dataSizeSlider = document.getElementById('dataSizeSlider');
+            const dataSizeLabel = document.getElementById('dataSizeLabel');
+            const ecSchemeSelector = document.getElementById('ecSchemeSelector');
+            const repStorageEl = document.getElementById('repStorage');
+            const ecStorageEl = document.getElementById('ecStorage');
+
+            const updateEfficiency = () => {
+                const logicalSize = parseInt(dataSizeSlider.value);
+                const ecScheme = ecSchemeSelector.options[ecSchemeSelector.selectedIndex];
+                const ecOverhead = parseFloat(ecScheme.value);
+
+                dataSizeLabel.textContent = `${logicalSize} TB`;
+
+                const repPhysical = logicalSize * 3;
+                const ecPhysical = logicalSize * ecOverhead;
+
+                repStorageEl.textContent = `${repPhysical.toLocaleString()} TB`;
+                ecStorageEl.textContent = `${ecPhysical.toLocaleString()} TB`;
+
+                if (efficiencyChart) {
+                    efficiencyChart.data.datasets[0].data[0] = repPhysical;
+                    efficiencyChart.data.datasets[0].data[1] = ecPhysical;
+                    efficiencyChart.update();
+                } else {
+                    const ctx = document.getElementById('efficiencyChart').getContext('2d');
+                    efficiencyChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Replication (3x)', 'Erasure Coding'],
+                            datasets: [{
+                                label: 'Physical Storage Required (TB)',
+                                data: [repPhysical, ecPhysical],
+                                backgroundColor: ['#3b82f6', '#14b8a6'],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            indexAxis: 'y',
+                            scales: {
+                                x: {
+                                    beginAtZero: true,
+                                    title: { display: true, text: 'Physical Storage (TB)' }
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function (context) {
+                                            return `${context.dataset.label}: ${context.raw.toLocaleString()} TB`;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            };
+
+            dataSizeSlider.addEventListener('input', updateEfficiency);
+            ecSchemeSelector.addEventListener('change', updateEfficiency);
+
+            const createSim = () => {
+                const repSim = document.getElementById('replication-sim');
+                const ecSim = document.getElementById('ec-sim');
+                repSim.innerHTML = '';
+                ecSim.innerHTML = '';
+
+                for (let i = 0; i < 3; i++) {
+                    repSim.innerHTML += `<div class="server-node bg-blue-500 text-white rounded h-16 flex items-center justify-center font-semibold" data-type="rep"><span class="server-text">Node ${i + 1}</span></div>`;
+                }
+                for (let i = 0; i < 14; i++) {
+                    const isData = i < 10;
+                    ecSim.innerHTML += `<div class="server-node ${isData ? 'bg-teal-500' : 'bg-teal-300 text-teal-800'} text-white rounded h-12 flex items-center justify-center font-semibold text-sm" data-type="ec"><span class="server-text">${isData ? 'D' : 'P'}${isData ? i + 1 : i - 9}</span></div>`;
+                }
+
+                document.querySelectorAll('.server-node').forEach(node => {
+                    node.addEventListener('click', () => {
+                        node.classList.toggle('failed');
+                        updateSimStatus();
+                    });
+                });
+                updateSimStatus();
+            };
+
+            const updateSimStatus = () => {
+                const repFailed = document.querySelectorAll('.server-node[data-type="rep"].failed').length;
+                const ecFailed = document.querySelectorAll('.server-node[data-type="ec"].failed').length;
+
+                const repStatusEl = document.getElementById('replication-status');
+                const ecStatusEl = document.getElementById('ec-status');
+
+                if (repFailed <= 2) {
+                    repStatusEl.className = 'mt-4 text-center p-2 rounded-md bg-green-100 text-green-800';
+                    repStatusEl.querySelector('span').textContent = 'Healthy';
+                } else {
+                    repStatusEl.className = 'mt-4 text-center p-2 rounded-md bg-red-100 text-red-800';
+                    repStatusEl.querySelector('span').textContent = 'DATA LOSS';
+                }
+
+                if (ecFailed <= 4) {
+                    ecStatusEl.className = 'mt-4 text-center p-2 rounded-md bg-green-100 text-green-800';
+                    ecStatusEl.querySelector('span').textContent = 'Healthy';
+                } else {
+                    ecStatusEl.className = 'mt-4 text-center p-2 rounded-md bg-red-100 text-red-800';
+                    ecStatusEl.querySelector('span').textContent = 'DATA LOSS';
+                }
+            };
+
+            document.getElementById('reset-sim').addEventListener('click', createSim);
+
+            const createPerformanceChart = () => {
+                const ctx = document.getElementById('performanceChart').getContext('2d');
+                performanceChart = new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Normal Read', 'Write', 'Rebuild Impact', 'Degraded Read'],
+                        datasets: [
+                            {
+                                label: 'Replication',
+                                data: [9, 7, 8, 9],
+                                fill: true,
+                                backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                                borderColor: 'rgb(59, 130, 246)',
+                                pointBackgroundColor: 'rgb(59, 130, 246)',
+                            }, {
+                                label: 'Erasure Coding',
+                                data: [7, 6, 3, 2],
+                                fill: true,
+                                backgroundColor: 'rgba(20, 184, 166, 0.2)',
+                                borderColor: 'rgb(20, 184, 166)',
+                                pointBackgroundColor: 'rgb(20, 184, 166)',
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        elements: {
+                            line: { tension: 0.1 }
+                        },
+                        scales: {
+                            r: {
+                                beginAtZero: true,
+                                max: 10,
+                                pointLabels: { font: { size: 12 } },
+                                ticks: { display: false }
+                            }
+                        },
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    title: function (context) { return context[0].label; },
+                                    label: function (context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) { label += ': '; }
+                                        label += `${context.formattedValue} / 10`;
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            };
+
+            const advisorForm = document.getElementById('advisor-form');
+            const recommendationBox = document.getElementById('recommendation-box');
+
+            advisorForm.addEventListener('change', () => {
+                const workload = advisorForm.querySelector('input[name="workload"]:checked');
+                const priority = advisorForm.querySelector('input[name="priority"]:checked');
+
+                if (!workload || !priority) return;
+
+                let score = { replication: 0, ec: 0 };
+                score[workload.value]++;
+                score[priority.value]++;
+
+                let recommendationHTML = '';
+                if (score.replication > score.ec) {
+                    recommendationHTML = `
+                        <div class="text-left">
+                            <h3 class="font-bold text-xl text-blue-600 mb-2">Recommendation: Replication</h3>
+                            <p class="text-slate-700 mb-2">Your priorities point towards Replication. It's the optimal choice for:</p>
+                            <ul class="list-disc list-inside space-y-1 text-slate-600">
+                                <li><strong>Low-latency workloads</strong> like databases where performance is key.</li>
+                                <li>Systems that must maintain <strong>fast reads during failures</strong>.</li>
+                                <li>Simpler operational management and cluster scaling.</li>
+                            </ul>
+                            <p class="text-sm mt-4 p-2 bg-blue-100 text-blue-800 rounded">The higher storage cost is the necessary trade-off for superior performance and availability.</p>
+                        </div>
+                    `;
+                } else if (score.ec > score.replication) {
+                    recommendationHTML = `
+                        <div class="text-left">
+                            <h3 class="font-bold text-xl text-teal-600 mb-2">Recommendation: Erasure Coding</h3>
+                            <p class="text-slate-700 mb-2">Your priorities point towards Erasure Coding. It's the optimal choice for:</p>
+                            <ul class="list-disc list-inside space-y-1 text-slate-600">
+                                <li><strong>Cost-sensitive, large-scale storage</strong> like data lakes and archives.</li>
+                                <li>Achieving the <strong>highest levels of data durability</strong>.</li>
+                                <li>Workloads dominated by sequential reads where latency is less critical.</li>
+                            </ul>
+                            <p class="text-sm mt-4 p-2 bg-teal-100 text-teal-800 rounded">Be prepared for higher CPU/network load during writes and rebuilds.</p>
+                        </div>
+                    `;
+                } else {
+                    recommendationHTML = `
+                        <div class="text-left">
+                            <h3 class="font-bold text-xl text-purple-600 mb-2">Recommendation: Hybrid Strategy</h3>
+                            <p class="text-slate-700 mb-2">Your needs are mixed, indicating a hybrid approach is best. Consider:</p>
+                            <ul class="list-disc list-inside space-y-1 text-slate-600">
+                                <li>Using <strong>Replication for hot, active data</strong> to ensure performance.</li>
+                                <li>Using <strong>Erasure Coding for cold, archival data</strong> to maximize cost efficiency.</li>
+                                <li>Implementing patterns like <strong>cache tiering</strong> (e.g., in Ceph) or policy-based placement.</li>
+                            </ul>
+                            <p class="text-sm mt-4 p-2 bg-purple-100 text-purple-800 rounded">This gives you the best of both worlds: performance where it matters, and cost savings at scale.</p>
+                        </div>
+                    `;
+                }
+                recommendationBox.innerHTML = recommendationHTML;
+            });
+
+            updateEfficiency();
+            createSim();
+            createPerformanceChart();
+        });
+    </script>
+</body>
+
+</html>
